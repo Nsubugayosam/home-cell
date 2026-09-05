@@ -1,0 +1,36 @@
+# Test-only override — src/main/resources/application.yml requires JWT_SECRET with no default
+# (DEF-034 fix: discovery-service now runs a real oauth2ResourceServer for /actuator/loggers).
+# Tests don't go through docker-compose's env injection, so they need their own fixed, obviously
+# -fake secret to keep Spring context boot deterministic and independent of the host environment.
+# Same convention as notification-service/src/test/resources/application.yml.
+#
+# NOTE: a test-classpath application.yml *replaces* the main one entirely for Spring Boot's
+# config loading (classpath:application.yml resolves to whichever copy is first on the
+# classpath, it does not merge both) — so this file has to repeat management.endpoints'
+# exposure list too, or SecurityConfigTest's /actuator/prometheus assertion silently 404s
+# because the endpoint was never exposed, not because of anything security-related.
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          secret-key: TEST-ONLY-JWT-SECRET-DO-NOT-USE-IN-PRODUCTION-0123456789ABCDEFGHIJKL
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,loggers
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
+# Same "replaces, doesn't merge" caveat as above: without repeating this, the test's own
+# RANDOM_PORT server acts as an EurekaClient and spends the whole test run retrying
+# self-registration against a fixed :8761 nothing is listening on (each EurekaRegistrationTest
+# run took 200+s of connection-refused retries before this was added).
+eureka:
+  client:
+    register-with-eureka: false
+    fetch-registry: false

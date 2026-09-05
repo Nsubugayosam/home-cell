@@ -1,0 +1,41 @@
+# Test-only override — src/main/resources/application.yml no longer ships a JWT_SECRET default
+# (the shared literal was a live auth-bypass risk in any environment that boots outside the prod
+# profile without JWT_SECRET set). Tests don't go through docker-compose's env injection, so they
+# need their own fixed, obviously-fake secret to keep Spring context boot deterministic and
+# independent of the host's environment.
+#
+# NOTE: a test-classpath application.yml *replaces* the main one entirely for Spring Boot's config
+# loading (classpath:application.yml resolves to whichever copy is first on the classpath, it does
+# not merge both) — so every property a full-context test needs has to be repeated here, not just
+# the ones this file is specifically overriding.
+spring:
+  application:
+    name: authentication-service
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          secret-key: TEST-ONLY-JWT-SECRET-DO-NOT-USE-IN-PRODUCTION-0123456789ABCDEFGHIJKL
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+    consumer:
+      group-id: authentication-service-test-group
+
+# JwtUtils reads app.jwt.expiration-ms with no fallback default (unlike refresh-expiration-ms,
+# which does have one) — omitting it here isn't a no-op, it's a bean-creation failure for any test
+# that boots a full context requiring JwtUtils.
+app:
+  jwt:
+    expiration-ms: 3600000
+
+# SuperAdminBootstrapInitializer's constructor @Value params have no fallback defaults either
+# (main application.yml supplies these via ${SUPERADMIN_1_EMAIL:super.admin1@example.com}-style
+# env-var defaults) — same "no property here is a bean-creation failure, not a no-op" reasoning.
+bootstrap:
+  superadmin:
+    admin1:
+      email: super.admin1@example.com
+      password: Password123!
+    admin2:
+      email: super.admin2@example.com
+      password: Password123!

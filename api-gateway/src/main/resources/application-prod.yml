@@ -1,0 +1,19 @@
+# R20: activate with SPRING_PROFILES_ACTIVE=prod. The one thing this profile exists to do:
+# remove the fallback default on the JWT secret so a production boot FAILS LOUDLY if JWT_SECRET
+# isn't actually set, instead of silently signing/validating tokens with the public default
+# baked into application.yml (the exact "real-looking shared JWT secret shipped as a default in
+# ~8 files" gap the DMS comparative review flagged). See .env.example at the repo root.
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          secret-key: ${JWT_SECRET}
+
+# RE3 (guardrail M6): dev default is DEBUG-level logging; pin INFO for prod (still
+# operator-overridable via APP_LOG_LEVEL for a temporary debugging session).
+logging:
+  level:
+    com.nilechainlabs: ${APP_LOG_LEVEL:INFO}
+app:
+  seed-demo-data: false

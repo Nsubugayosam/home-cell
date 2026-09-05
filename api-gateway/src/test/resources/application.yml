@@ -1,0 +1,11 @@
+# Test-only override — src/main/resources/application.yml no longer ships a JWT_SECRET default
+# (guardrail/CONFIGURATION_SETTINGS_AUDIT.md §2.2 #1: the shared literal was a live auth-bypass
+# risk in any environment that boots outside the prod profile without JWT_SECRET set). Tests
+# don't go through docker-compose's env injection, so they need their own fixed, obviously-fake
+# secret to keep Spring context boot deterministic and independent of the host's environment.
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          secret-key: TEST-ONLY-JWT-SECRET-DO-NOT-USE-IN-PRODUCTION-0123456789ABCDEFGHIJKL

@@ -1,0 +1,114 @@
+server:
+  port: ${API_GATEWAY_PORT:8080}
+
+app:
+  # Trusted upstream proxies/load balancers allowed to supply X-Forwarded-For.
+  # Requests from non-trusted peers have forwarding headers overwritten with peer IP.
+  trusted-proxy-cidrs: ${TRUSTED_PROXY_CIDRS:127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+
+spring:
+  application:
+    name: api-gateway
+  main:
+    web-application-type: reactive
+
+  cloud:
+    gateway:
+      discovery:
+        # With this on, Spring Cloud Gateway auto-creates an unfiltered route to EVERY service
+        # registered in Eureka at /{serviceId}/** — including internal-only services — that
+        # carries none of the explicit filters (auth, circuit breaker, retry) configured on the
+        # hand-written routes in GatewayConfig. That is a parallel bypass of every control those
+        # routes add. Every route the frontend and services actually use is already declared
+        # explicitly in GatewayConfig, so the locator has no legitimate traffic depending on it.
+        locator:
+          enabled: false
+
+      default-filters:
+        - name: Retry
+          args:
+            retries: 3
+            methods: GET
+            statuses: BAD_GATEWAY, SERVICE_UNAVAILABLE, GATEWAY_TIMEOUT
+            backoff:
+              firstBackoff: 100ms
+              maxBackoff: 1000ms
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # No jws-algorithms key here on purpose — RateLimiterConfig's JwtClaimsSupport parses
+          # with jjwt, which auto-detects the algorithm from the token header; nothing in this
+          # service reads this property.
+          secret-key: ${JWT_SECRET}
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        slidingWindowSize: ${CB_DEFAULT_SLIDING_WINDOW_SIZE:20}
+        failureRateThreshold: ${CB_DEFAULT_FAILURE_RATE_THRESHOLD:50}
+        waitDurationInOpenState: ${CB_DEFAULT_WAIT_DURATION_OPEN_STATE:10s}
+        permittedNumberOfCallsInHalfOpenState: ${CB_DEFAULT_PERMITTED_CALLS_HALF_OPEN:5}
+      authPublic:
+        slidingWindowSize: ${CB_AUTH_PUBLIC_SLIDING_WINDOW_SIZE:10}
+        failureRateThreshold: ${CB_AUTH_PUBLIC_FAILURE_RATE_THRESHOLD:80}
+        waitDurationInOpenState: ${CB_AUTH_PUBLIC_WAIT_DURATION_OPEN_STATE:5s}
+        permittedNumberOfCallsInHalfOpenState: ${CB_AUTH_PUBLIC_PERMITTED_CALLS_HALF_OPEN:3}
+    instances:
+      authPublicCB:
+        baseConfig: authPublic
+      authCB:
+        baseConfig: default
+      notificationCB:
+        baseConfig: default
+  timelimiter:
+    configs:
+      default:
+        timeoutDuration: ${CB_TIMEOUT_DURATION:10s}
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: ${EUREKA_URL:http://discovery-service:8761/eureka/}
+  instance:
+    # Matches authentication-service's registration setting — a Docker/Kubernetes network
+    # generally routes by IP more reliably than by hostname, and every service registering the
+    # same way keeps lb://SERVICE-ID resolution behavior consistent platform-wide.
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, metrics, gateway, prometheus, loggers
+  endpoint:
+    health:
+      show-details: never
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%X{correlationId}] [%X{userId}] %-5level %logger{36} - %msg%n"
+
+springdoc:
+  swagger-ui:
+    urls:
+      - name: authentication-service
+        url: /api/v1/auth/v3/api-docs
+      # Not built yet — add once each service exists and exposes its own /v3/api-docs.
+      # - name: cell-service
+      #   url: /api/v1/cells/v3/api-docs
+      # - name: membership-service
+      #   url: /api/v1/memberships/v3/api-docs
+      # - name: matching-service
+      #   url: /api/v1/matching/v3/api-docs
+      # - name: notification-service
+      #   url: /api/v1/notifications/v3/api-docs
+      # - name: audit-service
+      #   url: /api/v1/audit/v3/api-docs
+    path: /swagger-ui.html

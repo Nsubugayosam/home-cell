@@ -1,0 +1,44 @@
+# Activate with SPRING_PROFILES_ACTIVE=prod — see api-gateway's application-prod.yml for the
+# full rationale. This is the most security-critical service to apply it to: it's the one that
+# *mints* every platform JWT.
+
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          secret-key: ${JWT_SECRET}
+  jpa:
+    # application.yml hardcodes show-sql: true (no env-var toggle there) — override it here,
+    # still operator-overridable via JPA_SHOW_SQL for a temporary prod debugging session.
+    show-sql: ${JPA_SHOW_SQL:false}
+  datasource:
+    # No defaults in prod — same bare-${VAR} fail-fast mechanism as JWT_SECRET above.
+    # application.yml's ${DB_USER:postgres}/${DB_PASS:postgres} are dev-only fallbacks (public,
+    # git-committed), so a prod boot with either var unset fails immediately.
+    username: ${DB_USER}
+    password: ${DB_PASS}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:10}
+      minimum-idle: ${DB_POOL_MIN:2}
+      connection-timeout: 30000
+
+# Prod-safe logging default + explicit HikariCP sizing.
+logging:
+  level:
+    com.nilechainlabs: ${APP_LOG_LEVEL:INFO}
+
+# No defaults in prod — same bare-${VAR} fail-fast mechanism as JWT_SECRET above (Spring throws
+# on an unresolved placeholder with no default), so a prod boot fails immediately if any of these
+# is unset rather than seeding the public dev password into a real deployment.
+bootstrap:
+  superadmin:
+    admin1:
+      email: ${SUPERADMIN_1_EMAIL}
+      password: ${SUPERADMIN_1_PASSWORD}
+    admin2:
+      email: ${SUPERADMIN_2_EMAIL}
+      password: ${SUPERADMIN_2_PASSWORD}
+
+app:
+  seed-demo-data: false

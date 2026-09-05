@@ -1,0 +1,148 @@
+server:
+  port: ${AUTH_SERVICE_PORT:8081}
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: authentication-service
+
+  # Database Configuration (ISO 27001: Environment-based credentials)
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:church_cell_db}?currentSchema=identity_schema
+    username: ${DB_USER:postgres}
+    password: ${DB_PASS:postgres}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      initialization-fail-timeout: 60000
+
+  # Flyway Schema Migration
+  flyway:
+    enabled: true
+    schemas: identity_schema
+    create-schemas: true
+    default-schema: identity_schema
+
+  # JPA / Hibernate Settings for PostgreSQL
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        default_schema: identity_schema
+        hbm2ddl:
+          create_namespaces: true # Required for the 'identity_schema' namespace
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Every service's JwtDecoder/JwtUtils hardcodes HS512 in code (Spring Boot has no
+          # property that actually selects the MAC algorithm for a secret-key-based decoder), so
+          # there's deliberately no jws-algorithms key here — it would never be read.
+          secret-key: ${JWT_SECRET}
+
+  # Kafka
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      retries: 3
+      compression-type: lz4
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 1
+    consumer:
+      group-id: authentication-service-group
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      properties:
+        allow.auto.create.topics: false
+
+
+# Discovery Service (Eureka)
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://discovery-service:8761/eureka/}
+    fetch-registry: true
+    register-with-eureka: true
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${random.value}
+
+# guardrail M6/RE4 follow-up: the platform's two bootstrap super-admin accounts, seeded by
+# SuperAdminBootstrapInitializer in every profile (including prod, unlike DemoDataInitializer).
+# Dev-safe defaults below match the identities this used to be hardcoded to; application-prod.yml
+# removes every default so a prod boot fails loudly if these aren't set explicitly — never let a
+# real bank's super-admin password be this repo's public default.
+bootstrap:
+  superadmin:
+    admin1:
+      email: ${SUPERADMIN_1_EMAIL:super.admin1@example.com}
+      password: ${SUPERADMIN_1_PASSWORD:Password123!}
+    admin2:
+      email: ${SUPERADMIN_2_EMAIL:super.admin2@example.com}
+      password: ${SUPERADMIN_2_PASSWORD:Password123!}
+
+# Custom Security Settings (OWASP best practices for session length)
+app:
+  jwt:
+    # The secret itself lives in spring.security.oauth2.resourceserver.jwt.secret-key above —
+    # JwtUtils reads that same property rather than a parallel app.jwt.secret carrying the same
+    # ${JWT_SECRET} value under a second name.
+    expiration-ms: 3600000 # Access token: 1 hour
+    # Refresh token lifetime. Each refresh rotates the token (old one is revoked),
+    # so a stolen refresh token dies on first reuse. 7 days by default.
+    refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
+  otp:
+    expiry-seconds: ${OTP_EXPIRY_SECONDS:300}
+  security:
+    max-failed-attempts: ${MAX_FAILED_ATTEMPTS:5}
+    failed-attempt-window-minutes: ${FAILED_ATTEMPT_WINDOW_MINUTES:15}
+    lock-duration-minutes: ${LOCK_DURATION_MINUTES:15}
+    enable-2fa: ${ENABLE_2FA_AUTH:true}
+    max-active-sessions: ${MAX_ACTIVE_SESSIONS:3}
+  password-policy:
+    min-length: ${PASSWORD_MIN_LENGTH:8}
+    min-uppercase: ${PASSWORD_MIN_UPPERCASE:1}
+    min-lowercase: ${PASSWORD_MIN_LOWERCASE:1}
+    min-digits: ${PASSWORD_MIN_DIGITS:1}
+    min-special-chars: ${PASSWORD_MIN_SPECIAL_CHARS:1}
+  seed-demo-data: ${SEED_DEMO_DATA:true}
+
+springdoc:
+  api-docs:
+    path: /api/v1/auth/v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+# Monitoring and Observability
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,loggers
+  endpoint:
+    health:
+      show-details: never
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
+# OWASP Logging Standards: Including correlation IDs for request tracing
+logging:
+  level:
+    com.nilechainlabs: ${APP_LOG_LEVEL:DEBUG}
+    org.springframework.security: ${LOG_LEVEL:DEBUG}
+    org.hibernate.SQL: ${LOG_LEVEL:DEBUG}
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%X{correlationId}] [%X{userId}] %-5level %logger{36} - %msg%n"
