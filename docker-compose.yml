@@ -15,12 +15,35 @@ services:
       timeout: 5s
       retries: 10
 
+  # Fixes ownership on the named volume below before Kafka (running as non-root appuser,
+  # uid/gid 1000) ever touches it — a freshly created named volume is root-owned by default,
+  # which makes Kafka fail to start ("Error while writing meta.properties file"). One-shot, same
+  # pattern as kafka-init.
+  kafka-data-init:
+    image: apache/kafka:3.8.0
+    container_name: homecell-kafka-data-init
+    user: "0:0"
+    volumes:
+      - kafka-data:/tmp/kafka-logs
+    entrypoint: ["chown", "-R", "1000:1000", "/tmp/kafka-logs"]
+    restart: "no"
+
   # Single-node KRaft-mode broker — dev/compose only, not a production topology.
   kafka:
     image: apache/kafka:3.8.0
     container_name: homecell-kafka
+    depends_on:
+      kafka-data-init:
+        condition: service_completed_successfully
     ports:
       - "9092:9092"
+    volumes:
+      # kafka-init only ever runs once per topic (--if-not-exists) and won't re-run just because
+      # this one service gets recreated (e.g. an image bump) — without this volume, recreating
+      # the kafka container alone would silently wipe every provisioned topic with nothing to
+      # notice or re-provision them. /tmp/kafka-logs is this image's actual log.dirs (confirmed
+      # by inspecting the running container), not documented, so don't assume it on image bumps.
+      - kafka-data:/tmp/kafka-logs
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
@@ -33,12 +56,36 @@ services:
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       CLUSTER_ID: Mk3OEYBSD34fcwNTJENDM2Qk
+      # Topics are provisioned explicitly by the kafka-init service below, not implicitly on
+      # first produce/consume — see infra/kafka/init-topics.sh.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092"]
       interval: 5s
       timeout: 10s
       retries: 15
       start_period: 15s
+
+  # One-shot infrastructure step: creates every Kafka topic listed in infra/kafka/topics.conf
+  # (the single authoritative topic manifest — see that file's header) and exits. Application
+  # services only ever reference topics, never create them, matching
+  # auto.create.topics.enable=false above. This same script + manifest is what a production
+  # deployment would run as its own provisioning step — moving it off compose later requires no
+  # change to any service.
+  kafka-init:
+    image: apache/kafka:3.8.0
+    container_name: homecell-kafka-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_BOOTSTRAP_SERVER: kafka:9092
+      KAFKA_TOPICS_MANIFEST: /kafka-topics/topics.conf
+    volumes:
+      - ./infra/kafka/init-topics.sh:/init-topics.sh:ro
+      - ./infra/kafka/topics.conf:/kafka-topics/topics.conf:ro
+    entrypoint: ["/bin/sh", "/init-topics.sh"]
+    restart: "no"
 
   discovery-service:
     build: ./discovery-service
@@ -73,6 +120,8 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
       discovery-service:
         condition: service_healthy
     healthcheck:
@@ -104,3 +153,4 @@ services:
 
 volumes:
   postgres-data:
+  kafka-data:

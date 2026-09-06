@@ -1,6 +1,15 @@
 package com.nilechainlabs.authentication.kafka;
 
-/** Kafka topic names — {@code church.<domain>.events} per Home Cell's Kafka spec (Document 6). */
+/**
+ * Kafka topic names — {@code church.<domain>.events} per Home Cell's Kafka spec (Document 6).
+ *
+ * <p>This service only ever references these topics, never creates them — provisioning is
+ * infrastructure-owned (see {@code infra/kafka/topics.conf}, the single authoritative manifest,
+ * and {@code infra/kafka/init-topics.sh}, which creates exactly what it lists;
+ * {@code auto.create.topics.enable=false} on the broker). Every constant here must have a
+ * matching line in that manifest — {@code KafkaTopicManifestConsistencyTest} enforces that at
+ * build time, so drift between the two fails the build instead of failing silently at runtime.
+ */
 public final class KafkaTopicConstants {
 
     private KafkaTopicConstants() {
