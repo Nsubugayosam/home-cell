@@ -1,0 +1,100 @@
+server:
+  port: ${CELL_SERVICE_PORT:8082}
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: cell-service
+
+  # Database Configuration (ISO 27001: Environment-based credentials)
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:church_cell_db}?currentSchema=cell_schema
+    username: ${DB_USER:postgres}
+    password: ${DB_PASS:postgres}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      initialization-fail-timeout: 60000
+
+  # Flyway Schema Migration
+  flyway:
+    enabled: true
+    schemas: cell_schema
+    create-schemas: true
+    default-schema: cell_schema
+
+  # JPA / Hibernate Settings for PostgreSQL
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        default_schema: cell_schema
+        hbm2ddl:
+          create_namespaces: true # Required for the 'cell_schema' namespace
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Same shared platform secret every service validates tokens with — authentication-service
+          # is the only service that mints tokens; this one only verifies them (no jws-algorithms
+          # key here either — see authentication-service's application.yml for why).
+          secret-key: ${JWT_SECRET}
+
+  # Kafka — producer only. Cell Service publishes church.cell.events and consumes nothing, so there
+  # is no consumer/group-id configuration and no @KafkaListener anywhere in this service.
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      retries: 3
+      compression-type: lz4
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 1
+
+# Discovery Service (Eureka)
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://discovery-service:8761/eureka/}
+    fetch-registry: true
+    register-with-eureka: true
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${random.value}
+
+springdoc:
+  api-docs:
+    path: /api/v1/cells/v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+# Monitoring and Observability
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,loggers
+  endpoint:
+    health:
+      show-details: never
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
+# OWASP Logging Standards: Including correlation IDs for request tracing
+logging:
+  level:
+    com.nilechainlabs: ${APP_LOG_LEVEL:DEBUG}
+    org.springframework.security: ${LOG_LEVEL:DEBUG}
+    org.hibernate.SQL: ${LOG_LEVEL:DEBUG}
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%X{correlationId}] [%X{userId}] %-5level %logger{36} - %msg%n"

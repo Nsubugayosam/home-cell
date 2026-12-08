@@ -123,6 +123,7 @@ public class SuperAdminBootstrapInitializer implements ApplicationRunner {
                 "PROFILE:VIEW_OWN", "PROFILE:UPDATE_OWN",
                 "NOTIFICATION:VIEW_OWN"));
         seedRoleWithPermissions(ROLE_MEMBER, "A regular cell member", Set.of(
+                "CELL:VIEW", "CELL:SEARCH",
                 "MEMBERSHIP:REQUEST", "MEMBERSHIP:VIEW_OWN",
                 "PROFILE:VIEW_OWN", "PROFILE:UPDATE_OWN",
                 "NOTIFICATION:VIEW_OWN"));
@@ -145,6 +146,7 @@ public class SuperAdminBootstrapInitializer implements ApplicationRunner {
             {"CELL", "ACTIVATE", "Activate a cell"},
             {"CELL", "DEACTIVATE", "Deactivate a cell"},
             {"CELL", "MANAGE_MEMBERS", "Add or remove members from a cell"},
+            {"CELL", "SEARCH", "Search/discover cells"},
             {"MEMBERSHIP", "REQUEST", "Request to join a cell"},
             {"MEMBERSHIP", "VIEW", "View membership requests and records"},
             {"MEMBERSHIP", "VIEW_OWN", "View one's own membership status"},

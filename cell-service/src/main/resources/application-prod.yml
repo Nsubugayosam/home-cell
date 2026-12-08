@@ -1,0 +1,24 @@
+# Activate with SPRING_PROFILES_ACTIVE=prod — see api-gateway's application-prod.yml for the
+# full rationale.
+
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          secret-key: ${JWT_SECRET}
+  jpa:
+    show-sql: ${JPA_SHOW_SQL:false}
+  datasource:
+    # No defaults in prod — a prod boot with either var unset fails immediately rather than
+    # falling back to application.yml's dev-only ${DB_USER:postgres}/${DB_PASS:postgres}.
+    username: ${DB_USER}
+    password: ${DB_PASS}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:10}
+      minimum-idle: ${DB_POOL_MIN:2}
+      connection-timeout: 30000
+
+logging:
+  level:
+    com.nilechainlabs: ${APP_LOG_LEVEL:INFO}

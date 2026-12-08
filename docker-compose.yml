@@ -131,6 +131,36 @@ services:
       retries: 15
       start_period: 40s
 
+  cell-service:
+    build: ./cell-service
+    container_name: homecell-cell
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set — see .env.example}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: church_cell_db
+      DB_USER: postgres
+      DB_PASS: postgres
+      KAFKA_BROKERS: kafka:9092
+      EUREKA_URL: http://discovery-service:8761/eureka/
+    ports:
+      - "8082:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      discovery-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 40s
+
   api-gateway:
     build: ./api-gateway
     container_name: homecell-gateway
@@ -143,6 +173,8 @@ services:
       discovery-service:
         condition: service_healthy
       authentication-service:
+        condition: service_healthy
+      cell-service:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
