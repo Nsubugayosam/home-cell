@@ -104,6 +104,15 @@ public class GatewayConfig {
                                         .setFallbackUri("forward:/fallback/generic")))
                         .uri("lb://CELL-SERVICE"))
 
+                .route("membership-service", r -> r.path("/api/v1/membership-requests/**", "/api/v1/memberships/**")
+                        .filters(f -> withDefaultRateLimit(f)
+                                .filter(loggingFilter.apply(new LoggingFilter.Config()))
+                                .filter(authFilter.apply(new AuthenticationFilter.Config()))
+                                .circuitBreaker(c -> c
+                                        .setName("membershipCB")
+                                        .setFallbackUri("forward:/fallback/generic")))
+                        .uri("lb://MEMBERSHIP-SERVICE"))
+
                 // SSE push: a long-lived stream, not a fail-fast RPC call — must be declared BEFORE
                 // the general notification-service route below (matched first) so it never picks up
                 // that route's circuit breaker. Resilience4j's default TimeLimiter would otherwise

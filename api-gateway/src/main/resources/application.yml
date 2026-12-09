@@ -61,6 +61,10 @@ resilience4j:
         baseConfig: authPublic
       authCB:
         baseConfig: default
+      cellCB:
+        baseConfig: default
+      membershipCB:
+        baseConfig: default
       notificationCB:
         baseConfig: default
   timelimiter:
@@ -100,11 +104,11 @@ springdoc:
     urls:
       - name: authentication-service
         url: /api/v1/auth/v3/api-docs
+      - name: cell-service
+        url: /api/v1/cells/v3/api-docs
+      - name: membership-service
+        url: /api/v1/memberships/v3/api-docs
       # Not built yet — add once each service exists and exposes its own /v3/api-docs.
-      # - name: cell-service
-      #   url: /api/v1/cells/v3/api-docs
-      # - name: membership-service
-      #   url: /api/v1/memberships/v3/api-docs
       # - name: matching-service
       #   url: /api/v1/matching/v3/api-docs
       # - name: notification-service
