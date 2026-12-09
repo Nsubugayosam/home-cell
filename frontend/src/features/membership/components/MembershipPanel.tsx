@@ -12,6 +12,9 @@ export function MembershipPanel() {
   const [memberships, setMemberships] = useState<MembershipItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [transferId, setTransferId] = useState<string | null>(null);
+  const [targetCellId, setTargetCellId] = useState("");
+  const [transferReason, setTransferReason] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -162,7 +165,20 @@ export function MembershipPanel() {
                         <td className="px-4 py-3 font-mono text-xs text-stone-600">
                           {new Date(m.joinedAt).toLocaleDateString()}
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-4 py-3 text-right space-x-2">
+                          {m.status === "ACTIVE" && hasAuthority("MEMBERSHIP:TRANSFER") && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setTransferId(m.id);
+                                setTargetCellId("");
+                                setTransferReason("");
+                              }}
+                              className="rounded-md border border-teal-700 px-2.5 py-1 text-xs font-medium text-teal-800 hover:bg-teal-50"
+                            >
+                              Transfer
+                            </button>
+                          )}
                           {m.status === "ACTIVE" && (
                             <button
                               type="button"
@@ -180,6 +196,66 @@ export function MembershipPanel() {
               </div>
             )}
           </section>
+
+          {transferId && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!targetCellId.trim()) return;
+                handleAction(async () => {
+                  await membershipService.transferMembership(
+                    transferId,
+                    targetCellId.trim(),
+                    transferReason.trim() || undefined
+                  );
+                  setTransferId(null);
+                });
+              }}
+              className="rounded-xl border border-teal-200 bg-teal-50/40 p-5 space-y-3"
+            >
+              <h3 className="text-sm font-semibold text-stone-900">
+                Transfer Membership ({transferId})
+              </h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-medium text-stone-700">
+                    Target Cell ID (UUID)
+                  </label>
+                  <input
+                    required
+                    value={targetCellId}
+                    onChange={(e) => setTargetCellId(e.target.value)}
+                    placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-stone-700">Reason</label>
+                  <input
+                    value={transferReason}
+                    onChange={(e) => setTransferReason(e.target.value)}
+                    placeholder="Member relocated"
+                    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTransferId(null)}
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-teal-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-teal-800"
+                >
+                  Confirm transfer
+                </button>
+              </div>
+            </form>
+          )}
         </>
       )}
     </div>

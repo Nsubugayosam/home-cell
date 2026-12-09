@@ -39,4 +39,11 @@ export const membershipService = {
       method: "POST",
     });
   },
+
+  transferMembership(id: string, targetCellId: string, reason?: string) {
+    return apiFetch<MembershipItem>(`/api/v1/memberships/${id}/transfer`, {
+      method: "POST",
+      body: JSON.stringify({ targetCellId, reason }),
+    });
+  },
 };

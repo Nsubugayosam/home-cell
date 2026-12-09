@@ -1,9 +1,12 @@
 import { apiFetch } from "@/lib/api-client";
 import type { PageResponse } from "@/types/common.types";
 import type { CreateCellInput } from "../schemas/cell.schema";
-import type { CellSummary } from "../types/cell.types";
+import type { CellDetail, CellSummary } from "../types/cell.types";
 
 export const cellService = {
+  getById(id: string) {
+    return apiFetch<CellDetail>(`/api/v1/cells/${id}`);
+  },
   list(params?: { query?: string; status?: string; page?: number; size?: number }) {
     const qs = new URLSearchParams();
     if (params?.query) qs.set("query", params.query);

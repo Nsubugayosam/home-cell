@@ -12,6 +12,7 @@ export function LoginForm() {
   const { refreshFromStorage } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [sessionId, setSessionId] = useState("");
   const [otp, setOtp] = useState("");
   const [step, setStep] = useState<"credentials" | "otp">("credentials");
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +31,8 @@ export function LoginForm() {
     setSubmitting(true);
     try {
       const res = await authService.login(parsed.data);
-      if (res.requiresOtp) {
+      if (res.sessionId && !(res.token ?? res.accessToken)) {
+        setSessionId(res.sessionId);
         setStep("otp");
       } else {
         refreshFromStorage();
@@ -47,7 +49,7 @@ export function LoginForm() {
     e.preventDefault();
     setError(null);
 
-    const parsed = otpVerifySchema.safeParse({ email, otp });
+    const parsed = otpVerifySchema.safeParse({ sessionId, otp });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Enter a valid 6-digit code");
       return;
@@ -55,7 +57,7 @@ export function LoginForm() {
 
     setSubmitting(true);
     try {
-      await authService.verifyOtp(parsed.data);
+      await authService.verifyOtp(parsed.data, email);
       refreshFromStorage();
       router.push("/");
     } catch (err) {

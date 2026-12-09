@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, Compass, FileText, Home, LogOut, ShieldCheck, Users } from "lucide-react";
+import { Bell, Compass, FileText, Home, LogOut, Settings, ShieldCheck, UserCog, Users } from "lucide-react";
 import { useAuth } from "@/features/auth/hooks/AuthContext";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -29,6 +29,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       label: "Notifications",
       icon: Bell,
       show: hasAuthority("NOTIFICATION:VIEW_OWN"),
+    },
+    { href: "/users", label: "Users", icon: UserCog, show: hasAuthority("USER:VIEW") },
+    {
+      href: "/admin",
+      label: "Admin",
+      icon: Settings,
+      show: hasAuthority("ROLE:VIEW") || hasAuthority("PERMISSION:VIEW"),
     },
     { href: "/audit", label: "Audit", icon: FileText, show: hasAuthority("AUDIT:VIEW") },
   ].filter((item) => item.show);

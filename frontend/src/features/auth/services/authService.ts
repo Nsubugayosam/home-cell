@@ -2,12 +2,17 @@ import { apiFetch, AuthUser, clearSession, setSession } from "@/lib/api-client";
 import type { LoginInput, OtpVerifyInput } from "../schemas/auth.schema";
 
 export interface LoginResponse {
+  token?: string;
   accessToken?: string;
   tokenType?: string;
-  expiresIn?: number;
-  requiresOtp?: boolean;
+  expiresInMs?: number;
+  sessionId?: string;
+  expiresInSeconds?: number;
   message?: string;
-  user?: AuthUser;
+  userId?: string;
+  username?: string;
+  email?: string;
+  authorities?: string[];
 }
 
 function parseJwtClaims(token: string): Partial<AuthUser> {
@@ -32,32 +37,34 @@ export const authService = {
       method: "POST",
       body: JSON.stringify(input),
     });
-    if (res.accessToken) {
-      const claims = parseJwtClaims(res.accessToken);
-      setSession(res.accessToken, {
-        id: claims.id,
-        email: claims.email ?? input.email,
-        username: claims.username,
+    const jwt = res.token ?? res.accessToken;
+    if (jwt) {
+      const claims = parseJwtClaims(jwt);
+      setSession(jwt, {
+        id: res.userId ?? claims.id,
+        email: res.email ?? claims.email ?? input.email,
+        username: res.username ?? claims.username,
         roles: claims.roles ?? [],
-        authorities: claims.authorities ?? [],
+        authorities: res.authorities ?? claims.authorities ?? [],
       });
     }
     return res;
   },
 
-  async verifyOtp(input: OtpVerifyInput): Promise<LoginResponse> {
+  async verifyOtp(input: OtpVerifyInput, fallbackEmail?: string): Promise<LoginResponse> {
     const res = await apiFetch<LoginResponse>("/api/v1/auth/verify-otp", {
       method: "POST",
       body: JSON.stringify(input),
     });
-    if (res.accessToken) {
-      const claims = parseJwtClaims(res.accessToken);
-      setSession(res.accessToken, {
-        id: claims.id,
-        email: claims.email ?? input.email,
-        username: claims.username,
+    const jwt = res.token ?? res.accessToken;
+    if (jwt) {
+      const claims = parseJwtClaims(jwt);
+      setSession(jwt, {
+        id: res.userId ?? claims.id,
+        email: res.email ?? claims.email ?? fallbackEmail ?? "",
+        username: res.username ?? claims.username,
         roles: claims.roles ?? [],
-        authorities: claims.authorities ?? [],
+        authorities: res.authorities ?? claims.authorities ?? [],
       });
     }
     return res;

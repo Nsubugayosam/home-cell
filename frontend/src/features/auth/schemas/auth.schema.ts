@@ -6,7 +6,7 @@ export const loginSchema = z.object({
 });
 
 export const otpVerifySchema = z.object({
-  email: z.string().email(),
+  sessionId: z.string().min(1, "Missing OTP session"),
   otp: z.string().length(6, "Enter the 6-digit verification code"),
 });
 
