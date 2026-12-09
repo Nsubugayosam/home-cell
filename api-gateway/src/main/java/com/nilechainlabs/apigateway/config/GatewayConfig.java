@@ -113,6 +113,15 @@ public class GatewayConfig {
                                         .setFallbackUri("forward:/fallback/generic")))
                         .uri("lb://MEMBERSHIP-SERVICE"))
 
+                .route("matching-service", r -> r.path("/api/v1/matching/**", "/api/v1/cell-search/**")
+                        .filters(f -> withDefaultRateLimit(f)
+                                .filter(loggingFilter.apply(new LoggingFilter.Config()))
+                                .filter(authFilter.apply(new AuthenticationFilter.Config()))
+                                .circuitBreaker(c -> c
+                                        .setName("matchingCB")
+                                        .setFallbackUri("forward:/fallback/generic")))
+                        .uri("lb://MATCHING-SERVICE"))
+
                 // SSE push: a long-lived stream, not a fail-fast RPC call — must be declared BEFORE
                 // the general notification-service route below (matched first) so it never picks up
                 // that route's circuit breaker. Resilience4j's default TimeLimiter would otherwise
@@ -133,6 +142,15 @@ public class GatewayConfig {
                                         .setName("notificationCB")
                                         .setFallbackUri("forward:/fallback/generic")))
                         .uri("lb://NOTIFICATION-SERVICE"))
+
+                .route("audit-service", r -> r.path("/api/v1/audit/**")
+                        .filters(f -> withDefaultRateLimit(f)
+                                .filter(loggingFilter.apply(new LoggingFilter.Config()))
+                                .filter(authFilter.apply(new AuthenticationFilter.Config()))
+                                .circuitBreaker(c -> c
+                                        .setName("auditCB")
+                                        .setFallbackUri("forward:/fallback/generic")))
+                        .uri("lb://AUDIT-SERVICE"))
 
                 .build();
     }

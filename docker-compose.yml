@@ -191,6 +191,96 @@ services:
       retries: 15
       start_period: 40s
 
+  matching-service:
+    build: ./matching-service
+    container_name: homecell-matching
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set — see .env.example}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: church_cell_db
+      DB_USER: postgres
+      DB_PASS: postgres
+      KAFKA_BROKERS: kafka:9092
+      EUREKA_URL: http://discovery-service:8761/eureka/
+    ports:
+      - "8084:8084"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      discovery-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8084/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 40s
+
+  notification-service:
+    build: ./notification-service
+    container_name: homecell-notification
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set — see .env.example}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: church_cell_db
+      DB_USER: postgres
+      DB_PASS: postgres
+      KAFKA_BROKERS: kafka:9092
+      EUREKA_URL: http://discovery-service:8761/eureka/
+    ports:
+      - "8085:8085"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      discovery-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8085/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 40s
+
+  audit-service:
+    build: ./audit-service
+    container_name: homecell-audit
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set — see .env.example}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: church_cell_db
+      DB_USER: postgres
+      DB_PASS: postgres
+      KAFKA_BROKERS: kafka:9092
+      EUREKA_URL: http://discovery-service:8761/eureka/
+    ports:
+      - "8086:8086"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      discovery-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8086/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 40s
+
   api-gateway:
     build: ./api-gateway
     container_name: homecell-gateway
@@ -207,6 +297,12 @@ services:
       cell-service:
         condition: service_healthy
       membership-service:
+        condition: service_healthy
+      matching-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+      audit-service:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q '\"status\":\"UP\"'"]

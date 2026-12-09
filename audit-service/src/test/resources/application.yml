@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: audit-service
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          secret-key: TEST-ONLY-JWT-SECRET-DO-NOT-USE-IN-PRODUCTION-0123456789ABCDEFGHIJKL
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}

@@ -65,7 +65,11 @@ resilience4j:
         baseConfig: default
       membershipCB:
         baseConfig: default
+      matchingCB:
+        baseConfig: default
       notificationCB:
+        baseConfig: default
+      auditCB:
         baseConfig: default
   timelimiter:
     configs:
@@ -108,11 +112,10 @@ springdoc:
         url: /api/v1/cells/v3/api-docs
       - name: membership-service
         url: /api/v1/memberships/v3/api-docs
-      # Not built yet — add once each service exists and exposes its own /v3/api-docs.
-      # - name: matching-service
-      #   url: /api/v1/matching/v3/api-docs
-      # - name: notification-service
-      #   url: /api/v1/notifications/v3/api-docs
-      # - name: audit-service
-      #   url: /api/v1/audit/v3/api-docs
+      - name: matching-service
+        url: /api/v1/matching/v3/api-docs
+      - name: notification-service
+        url: /api/v1/notifications/v3/api-docs
+      - name: audit-service
+        url: /api/v1/audit/v3/api-docs
     path: /swagger-ui.html
